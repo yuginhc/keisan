@@ -1,5 +1,5 @@
 // オフラインでも使えるようにするキャッシュ（stale-while-revalidate）
-const CACHE = 'keisan-v2';
+const CACHE = 'keisan-v3';
 const CORE = [
   './', 'index.html', 'css/style.css', 'js/app.js', 'manifest.json',
   'icons/icon-120.png', 'icons/icon-152.png', 'icons/icon-167.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',

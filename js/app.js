@@ -1072,10 +1072,11 @@ function settings() {
   <div class="card mt">
     <h2>データ</h2>
     <p class="vi">Tiến độ lưu trong trình duyệt của máy này. Trên iPad hãy luôn mở app bằng icon ở màn hình chính.</p>
-    <div class="row"><button class="btn red sm" data-act="reset">きろくを ぜんぶ けす</button></div>
+    <div class="row"><button class="btn sm" data-act="backup">💾 バックアップ（Sao lưu）</button><button class="btn red sm" data-act="reset">きろくを ぜんぶ けす</button></div>
   </div>`);
   on({
     tg: k => { s[k] = !s[k]; save(); settings(); },
+    backup: () => window.Manabi ? Manabi.backup() : toast('Hãy kết nối mạng rồi thử lại.'),
     ch: a => { const [k, v] = a.split('|'); s[k] = typeof DEFAULT_SETTINGS[k] === 'number' ? +v : v; save(); settings(); },
     reset: () => {
       if (!confirm('きろくを ぜんぶ けしますか？\nXoá toàn bộ tiến độ học? (không khôi phục được)')) return;
