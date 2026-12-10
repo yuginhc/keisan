@@ -15,6 +15,7 @@ Chạy trên iPad / iPhone / máy tính, có thể "Thêm vào màn hình chính
 | ✖️ | 九九 | Mỗi だん có bảng đọc kèm cách đọc (にさん が ろく…), nút 🔊 đọc to, chế độ che đáp án để tự nhẩm. Luyện theo **じゅん (xuôi) / ぎゃく (ngược) / バラバラ (lộn xộn)** |
 | 🌸 | ・ごうかく テスト | Giống 九九カード ở trường: đúng hết 9 câu trong thời gian quy định thì được dấu **合格**. Mỗi だん có 3 dấu, tổng 27 dấu. App gợi ý thứ tự trường dạy: 5→2→3→4→6→7→8→9→1 |
 | 🔢 | ・九九 ひょう | Bảng 9×9 tô màu theo mức thuộc: vàng = đang luyện, xanh = đã làm được, xanh đậm = đúng 3 lần liên tiếp và nhanh dưới 3 giây, chấm đỏ = hay sai |
+| 🧮 | まぜた しき | Phép tính **kết hợp ＋ − × ÷** theo thứ tự tính (計算のじゅんじょ): trong ( ) trước → × ÷ trước ＋ − → cùng loại thì từ trái sang phải. 6 khoá theo lớp: ＋− 3 số (lớp 1–2), có ( ) (lớp 2), × với ＋− (lớp 3–4), ＋−×÷ (lớp 4), ( ) với ×÷ (lớp 4), 4 số. Mục **じぶんで つくる** cho tự chọn phép tính, có/không ngoặc, 3 hay 4 số, số nhỏ hay 2 chữ số. Bấm 💡 để thấy chỗ phải tính trước. Làm sai thì app hiện **từng bước giải**. Nút **🖨 プリント** tạo phiếu 20 bài để in (trang 2 là đáp án kèm cách giải). Đề luôn chia hết, không ra số âm |
 | 💯 | 100ます けいさん | Bài luyện tốc độ kinh điển ở Nhật, gồm 25ます (5×5) và 100ます (10×10), với phép cộng / trừ / nhân. Bé làm hết mới chấm, đúng thì khoanh ○, sai thì đánh ✓ đỏ kèm đáp án. Kỷ lục chỉ tính khi đúng hết |
 | ⏱️ | 1ぷん チャレンジ | Làm được bao nhiêu câu trong 1 phút. **So với chính mình hôm trước** và với kỷ lục riêng, không so với bạn khác |
 | ➗ | わりざん | Chia hết, và chia có dư (あまり). **Tự mở khi bé có đủ 9 dấu バラバラ**, hoặc bố mẹ mở sớm trong せってい |

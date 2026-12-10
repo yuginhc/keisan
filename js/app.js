@@ -136,9 +136,10 @@ function mk(a, op, b) {
 }
 function parseKey(k) {
   const m = /^(\d+)([+−×÷])(\d+)$/.exec(k);
-  return m ? mk(+m[1], m[2], +m[3]) : null;
+  if (m) return mk(+m[1], m[2], +m[3]);
+  return /^[\d+−×÷()]+$/.test(k) ? mkExpr(tokenize(k)) : null;
 }
-const qText = p => `${p.a} ${p.op} ${p.b}`;
+const qText = p => p.expr ? exprText(p.expr) : `${p.a} ${p.op} ${p.b}`;
 const ansText = p => p.rem != null ? `${p.ans} あまり ${p.rem}` : String(p.ans);
 const opPick = ops => ops === 'add' ? '+' : ops === 'sub' ? '−' : pick(['+', '−']);
 
@@ -191,6 +192,136 @@ const GEN = {
   divr() { const b = rnd(2, 9), q = rnd(1, 9); return mk(b * q + rnd(1, b - 1), '÷', b); },
 };
 
+/* ============ まぜた しき（けいさんの じゅんじょ） ============
+ * しきは トークンの ならび：['20', '−', '(', '3', '+', '2', ')', '×', '2']
+ * solve() が 学校と おなじ じゅんばんで 1つずつ けいさんして、とちゅうの しきを のこす */
+const isMD = x => x === '×' || x === '÷';
+const isOp = x => x === '+' || x === '−' || isMD(x);
+const tokenize = s => String(s).match(/\d+|[+−×÷()]/g) || [];
+function exprText(t) {
+  let s = '';
+  t.forEach((x, i) => { if (i && x !== ')' && t[i - 1] !== '(') s += ' '; s += x; });
+  return s;
+}
+/* k = さきに けいさんする 記号の いち。その まわりに 下線（<u>）を つける */
+function exprHtml(t, k = -1) {
+  let h = '';
+  t.forEach((x, i) => {
+    if (i && x !== ')' && t[i - 1] !== '(') h += ' ';
+    if (i === k - 1) h += '<u>';
+    h += isOp(x) ? `<span class="o">${x}</span>` : x;
+    if (i === k + 1) h += '</u>';
+  });
+  return h;
+}
+function calc(a, op, b) {
+  if (Number.isNaN(a) || Number.isNaN(b)) return null;
+  if (op === '+') return a + b;
+  if (op === '−') return a >= b ? a - b : null;
+  if (op === '×') return a * b;
+  return b && a % b === 0 ? a / b : null;
+}
+/* さきに けいさんする 記号：① いちばん うちがわの ( ) の なか ② × ÷ ③ ＋ −（どれも ひだりから） */
+function firstOp(t) {
+  let lo = 0, hi = t.length;
+  const cl = t.indexOf(')');
+  if (cl >= 0) { lo = t.lastIndexOf('(', cl) + 1; hi = cl; }
+  for (let i = lo; i < hi; i++) if (isMD(t[i])) return i;
+  for (let i = lo; i < hi; i++) if (t[i] === '+' || t[i] === '−') return i;
+  return -1;
+}
+function solve(t) {
+  const steps = [];
+  t = t.slice();
+  for (let g = 0; g < 30 && t.length > 1; g++) {
+    const k = firstOp(t);
+    if (k < 1) return null;
+    const a = +t[k - 1], b = +t[k + 1], op = t[k], v = calc(a, op, b);
+    if (v == null) return null;
+    steps.push({ t: t.slice(), k, a, op, b, v });
+    t.splice(k - 1, 3, String(v));
+    const i = k - 1;
+    if (t[i - 1] === '(' && t[i + 1] === ')') t.splice(i - 1, 3, t[i]);   // (23) → 23
+  }
+  return t.length === 1 && /^\d+$/.test(t[0]) ? { ans: +t[0], steps } : null;
+}
+function mkExpr(t) {
+  const r = solve(t);
+  if (!r || r.steps.length < 2) return null;
+  return { expr: t, key: t.join(''), op: 'shiki', ans: r.ans, steps: r.steps };
+}
+/* とちゅうの しきを 1ぎょうずつ（まちがえた とき・れい に つかう） */
+const stepsHtml = p => `<div class="steps">${p.steps.map((s, i) => `<div>${i ? '= ' : ''}${exprHtml(s.t, s.k)}</div>`).join('')}<div>= <span class="right">${p.ans}</span></div></div>`;
+
+/* ( ) の いち：[はじめの かず, おわりの かず] */
+const PAREN_PATTERNS = {
+  3: [[[0, 1]], [[1, 2]]],
+  4: [[[0, 1]], [[1, 2]], [[2, 3]], [[0, 1], [2, 3]], [[0, 2]], [[1, 3]]],
+};
+/* o = { ops: '+−×÷', n: 3|4, paren: 'no'|'yes'|'mix', size: 's'|'l' }
+ * s：＋− は 1〜20、× は 九九、÷ は 九九の ぎゃく、こたえ 100 まで
+ * l：＋− は 2けた、× は 2けた×1けた、÷ は しょう 30 まで、こたえ 999 まで */
+function genExpr(o) {
+  const ops = [...o.ops].filter(isOp), small = o.size !== 'l', n = o.n === 4 ? 4 : 3;
+  if (!ops.length) ops.push('+', '−');
+  const hasMD = ops.some(isMD), hasAS = ops.some(x => !isMD(x));
+  for (let tries = 0; tries < 600; tries++) {
+    const strict = tries < 400;   // うまく つくれない ときは ( ) の いみを とわない
+    const os = Array.from({ length: n - 1 }, () => pick(ops));
+    if (strict && ops.length > 1 && os.every(x => x === os[0])) continue;
+    // × ÷ と ＋ − を えらんだ ときは かならず りょうほう まぜる
+    if (strict && hasMD && hasAS && !(os.some(isMD) && os.some(x => !isMD(x)))) continue;
+    const useP = o.paren === 'yes' || (o.paren === 'mix' && Math.random() < .5);
+    const groups = useP ? pick(PAREN_PATTERNS[n]) : [];
+    const t = [], at = [];
+    for (let i = 0; i < n; i++) {
+      groups.forEach(g => { if (g[0] === i) t.push('('); });
+      at[i] = t.length; t.push('0');
+      groups.forEach(g => { if (g[1] === i) t.push(')'); });
+      if (i < n - 1) t.push(os[i]);
+    }
+    // かずを きめる：× ÷ の となりは 1けた、( ) ごと × ÷ される ときは ちいさめ
+    for (let i = 0; i < n; i++) {
+      const j = at[i], g = groups.find(x => x[0] <= i && i <= x[1]);
+      const md = isMD(t[j - 1]) || isMD(t[j + 1]);
+      const gmd = g && (isMD(t[at[g[0]] - 2]) || isMD(t[at[g[1]] + 2]));
+      t[j] = String(md ? rnd(2, 9) : gmd ? rnd(1, small ? 6 : 12) : small ? rnd(1, 20) : rnd(10, 99));
+    }
+    // わられる かずは わりきれるように（みぎから なおす）
+    for (let j = t.length - 2; j > 0; j--) {
+      if (t[j] === '÷' && /^\d/.test(t[j - 1]) && /^\d/.test(t[j + 1])) t[j - 1] = String(+t[j + 1] * rnd(2, small ? 9 : 12));
+    }
+    const r = solve(t);
+    if (!r || r.ans > (small ? 100 : 999)) continue;
+    const good = r.steps.every(s => s.v > 0 && (
+      s.op === '×' ? s.a >= 2 && s.b >= 2 && (small ? s.a <= 9 && s.b <= 9 : Math.min(s.a, s.b) <= 9 && Math.max(s.a, s.b) <= 99)
+        : s.op === '÷' ? s.b >= 2 && s.b <= 9 && s.v >= 2 && s.v <= (small ? 9 : 30) : true));
+    if (!good) continue;
+    if (strict && groups.length) {   // ( ) が ないと こたえが かわる しきに する
+      const r2 = solve(t.filter(x => x !== '(' && x !== ')'));
+      const meaningful = !r2 || r2.ans !== r.ans;
+      // たしざん だけの ときは「あとから まとめて たす」25 + (15 + 5) の かたちは OK
+      if (!meaningful && !(os.every(x => x === '+') && t[0] !== '(')) continue;
+    }
+    const p = mkExpr(t);
+    if (p) return p;
+  }
+  // つくれない くみあわせ（ちいさい かずで × だけ 4つ など）は すこし ゆるめる
+  if (n === 4) return genExpr(Object.assign({}, o, { n: 3 }));
+  if (small) return genExpr(Object.assign({}, o, { size: 'l' }));
+  return mkExpr(tokenize(pick(['8+5−3', '12−4+6', '3×4+5', '20−2×6', '(3+4)×2'])));
+}
+const SHIKI_COURSES = [
+  { id: 'pm3', name: '＋− 3つの かず', g: '1・2年', ex: '8 + 5 − 3', o: { ops: '+−', n: 3, paren: 'no', size: 's' } },
+  { id: 'pmp', name: '( ) の ある しき', g: '2年', ex: '25 − (8 + 7)', o: { ops: '+−', n: 3, paren: 'yes', size: 's' } },
+  { id: 'mul', name: '× と ＋−', g: '3・4年', ex: '3 × 4 + 5', o: { ops: '+−×', n: 3, paren: 'no', size: 's' } },
+  { id: 'all', name: '＋ − × ÷ ぜんぶ', g: '4年', ex: '20 − 12 ÷ 4', o: { ops: '+−×÷', n: 3, paren: 'no', size: 's' } },
+  { id: 'par', name: '( ) と × ÷', g: '4年', ex: '(3 + 5) × 4', o: { ops: '+−×÷', n: 3, paren: 'yes', size: 's' } },
+  { id: 'n4', name: '4つの かず チャレンジ', g: '4年', ex: '6 × 3 − 8 ÷ 2', o: { ops: '+−×÷', n: 4, paren: 'mix', size: 's' } },
+  { id: 'my', name: 'じぶんで つくる', ex: 'すきな しきを えらぼう' },
+];
+const SHIKI_MY = { ops: '+−×÷', n: 3, paren: 'mix', size: 's' };
+
 const AS_LEVELS = [
   { id: 's10', name: '10までの けいさん', ex: '4 + 5　8 − 3' },
   { id: 's20', name: 'くりあがり・くりさがり', ex: '8 + 5　13 − 6' },
@@ -205,6 +336,7 @@ const TA_KINDS = [
   { id: 'kuku', name: '九九 バラバラ', ic: '✖️', gen: GEN.kuku },
   { id: 'd21', name: '2けた と 1けた', ic: '🔢', gen: () => GEN.d21('mix') },
   { id: 'mix', name: 'ミックス', ic: '🎲', gen: () => pick([() => GEN.s20('mix'), GEN.kuku29, () => GEN.tens('mix'), () => GEN.d21('mix')])() },
+  { id: 'shiki', name: 'まぜた しき', ic: '🧮', gen: () => genExpr(SHIKI_COURSES[2].o) },
   { id: 'div', name: 'わりざん', ic: '➗', gen: GEN.div, lock: true },
 ];
 const TA_SEC = 60;
@@ -356,6 +488,7 @@ function home() {
   <div class="menu">
     <button class="m-as" data-act="as"><span class="ic">➕</span>たしざん・ひきざん<span class="sub">くりあがり・ひっさん</span></button>
     <button class="m-kuku" data-act="kuku"><span class="ic">✖️</span>九九（くく）<span class="sub">スタンプ ${stampCount()} / 27</span></button>
+    <button class="m-shiki" data-act="shiki"><span class="ic">🧮</span>まぜた しき<span class="sub">＋ − × ÷ の じゅんばん</span></button>
     <button class="m-masu" data-act="masu"><span class="ic">💯</span>100ます けいさん<span class="sub">はやく せいかくに！</span></button>
     <button class="m-ta" data-act="ta"><span class="ic">⏱️</span>1ぷん チャレンジ<span class="sub">きのうの じぶんに かとう</span></button>
     <button class="m-div ${dOpen ? '' : 'locked'}" data-act="div"><span class="ic">${dOpen ? '➗' : '🔒'}</span>わりざん<span class="sub">${dOpen ? '3年生の さきどり' : '九九 バラバラ ぜんぶ ごうかくで ひらく'}</span></button>
@@ -367,6 +500,7 @@ function home() {
     today: () => todayDrill(),
     as: () => asHome(),
     kuku: () => kukuHome(),
+    shiki: () => shikiHome(),
     masu: () => masuHome(),
     ta: () => taHome(),
     div: () => dOpen ? divHome() : toast('九九の「バラバラ」スタンプを 9こ あつめると ひらくよ！'),
@@ -431,6 +565,7 @@ function drill(cfg) {
     focus: i => { if (!st.lock && p && p.rem != null) { st.cur = +i; renderQ(); } },
     carry: c => { st.carry[c] = st.carry[c] ? '' : (p.op === '+' ? '1' : '10'); renderQ(); },
     strike: c => { st.strike[c] = !st.strike[c]; renderQ(); },
+    hint: () => { if (!st.lock && p && p.expr) { st.hint = !st.hint; renderQ(); } },
   });
   bindPad(key);
 
@@ -439,6 +574,10 @@ function drill(cfg) {
   }
   function hqHtml(markNg) {
     const box = (v, i) => `<span class="abox ${st.cur === i && !st.lock ? 'cur' : ''} ${markNg ? 'ng' : ''}" data-act="focus" data-arg="${i}">${esc(v)}</span>`;
+    if (p.expr) {
+      return `<div class="hq shiki"><span class="ex" data-act="hint">${exprHtml(p.expr, st.hint && !markNg ? p.steps[0].k : -1)}</span><span class="op">=</span>${box(st.f[0], 0)}</div>
+        ${markNg ? '' : `<button class="hint-btn ${st.hint ? 'on' : ''}" data-act="hint">💡 ${st.hint ? 'ここから けいさん！' : 'どこから けいさん する？'}</button>`}`;
+    }
     return `<div class="hq"><span>${p.a}</span><span class="op">${p.op}</span><span>${p.b}</span><span class="op">=</span>${box(st.f[0], 0)}${p.rem != null ? `<span class="amari">あまり</span>${box(st.f[1], 1)}` : ''}</div>`;
   }
   function hissanHtml(markNg) {
@@ -498,7 +637,7 @@ function drill(cfg) {
       if (st.idx >= queue.length) return finish();
       p = queue[st.idx];
     }
-    st.f = ['', '']; st.cur = 0; st.carry = {}; st.strike = {};
+    st.f = ['', '']; st.cur = 0; st.carry = {}; st.strike = {}; st.hint = false;
     st.v = cfg.layout === 'v' && (p.op === '+' || p.op === '−') && Math.max(p.a, p.b) >= 10;
     st.lock = false;
     renderQ(); updateTop();
@@ -555,9 +694,11 @@ function drill(cfg) {
     let hint = '';
     if (q.op === '×' && q.a <= 9 && q.b <= 9) hint = `<span class="yomi">${kukuYomi(q.a, q.b)}</span>`;
     else if (q.op === '÷') hint = `<span class="yomi">${q.b} × ${q.ans} = ${q.b * q.ans}${q.rem != null ? `　${q.b * q.ans} + ${q.rem} = ${q.a}` : ''}</span>`;
+    else if (q.expr) hint = stepsHtml(q);
     $('#dfb').innerHTML = `こたえは <span class="right">${ansText(q)}</span>${hint}`;
     if (q.op === '×' && !timed && !cfg.test && q.a <= 9 && q.b <= 9) kukuSay(q.a, q.b);
-    await sleep(timed || cfg.test ? 1000 : 1600);
+    // まぜた しきは とちゅうの しきを よむ じかんを ながめに
+    await sleep(q.expr ? (timed ? 1800 : 1400 + 1100 * q.steps.length) : timed || cfg.test ? 1000 : 1600);
     if (myId !== screenId || st.finished) return;
     $('#dfb').innerHTML = '';
     st.idx++;
@@ -657,6 +798,94 @@ function asDrill(id, op, vert) {
     title: lv.name, kind: `as-${id}`, gen: () => GEN[id](op), n: S.settings.qn, layout: vert ? 'v' : 'h', retry: true,
     back: asHome, done: res => result(res, { back: asHome, again: () => asDrill(id, op, vert) }),
   });
+}
+
+/* ============ まぜた しき ============ */
+function shikiHome() {
+  const L = Object.assign({ c: 'pm3' }, S.last.shiki || {});
+  const c = SHIKI_COURSES.find(x => x.id === L.c) || SHIKI_COURSES[0];
+  const my = Object.assign({}, SHIKI_MY, L.my || {});
+  const o = c.o || my;
+  const count = id => S.hist.filter(h => h.k === `shiki-${id}`).length;
+  const samples = [];
+  for (let g = 0; samples.length < 3 && g < 30; g++) { const p = genExpr(o); if (!samples.some(s => s.key === p.key)) samples.push(p); }
+  const chips = (act, cur, opts) => `<div class="chips">${opts.map(([v, n]) => `<button class="chip ${String(cur) === String(v) ? 'on' : ''}" data-act="${act}" data-arg="${v}">${n}</button>`).join('')}</div>`;
+  const ex = mkExpr(tokenize('20−(3+2)×2'));
+  screen('まぜた しき', home, `
+  <div class="card">
+    <h2>どの もんだいに する？</h2>
+    <div class="lv-list">${SHIKI_COURSES.map(x => `<button class="lv ${x.id === c.id ? 'on' : ''}" data-act="c" data-arg="${x.id}"><b>${x.name}</b><span class="ex">${x.ex}</span><span class="mst">${x.g ? `<span class="grade">${x.g}</span>` : '✏️'}${count(x.id) ? `<br>✔ ${count(x.id)}かい` : ''}</span></button>`).join('')}</div>
+    ${c.id === 'my' ? `<div class="my-box">
+      <h3>つかう けいさん（いくつでも）</h3>
+      <div class="chips">${['+', '−', '×', '÷'].map(x => `<button class="chip opc ${my.ops.includes(x) ? 'on' : ''}" data-act="mop" data-arg="${x}">${x}</button>`).join('')}</div>
+      <h3>( ) かっこ</h3>${chips('mp', my.paren, [['no', 'なし'], ['yes', 'あり'], ['mix', 'まぜる']])}
+      <h3>かずの かず</h3>${chips('mn', my.n, [[3, '3つ'], [4, '4つ']])}
+      <h3>かずの おおきさ</h3>${chips('ms', my.size, [['s', 'ちいさい（九九・20まで）'], ['l', 'おおきい（2けた）']])}
+    </div>` : ''}
+    <h3>たとえば こんな もんだい</h3>
+    <div class="samples">${samples.map(p => `<div>${exprHtml(p.expr)} = <b class="q">?</b></div>`).join('')}</div>
+    <button class="btn sm ghost mt" data-act="re">🎲 ほかの もんだい</button>
+    <div class="row center mt2">
+      <button class="btn primary big" data-act="go">スタート ▶（${S.settings.qn}もん）</button>
+      <button class="btn big" data-act="print">🖨 プリント</button>
+    </div>
+    <p class="vi mt">🖨 プリント: tạo phiếu 20 bài theo lựa chọn hiện tại để in ra giấy (trang 2 là đáp án kèm cách giải). Mỗi lần bấm là một đề mới.</p>
+  </div>
+  <div class="card mt">
+    <h2>けいさんの じゅんじょ</h2>
+    <ol class="rule-list">
+      <li><b>( )</b> の なかを さきに</li>
+      <li><b>× ÷</b> を <b>＋ −</b> より さきに</li>
+      <li>おなじ なかまは <b>ひだりから</b> じゅんに</li>
+    </ol>
+    <div class="rule-ex">${stepsHtml(ex)}</div>
+    <p class="vi">Thứ tự thực hiện phép tính: trong ngoặc trước → nhân chia trước, cộng trừ sau → cùng loại thì tính từ trái sang phải. Ở Nhật, ( ) với cộng trừ học ở lớp 2, nhân chia trộn với cộng trừ học ở lớp 3–4.
+    Trong lúc làm, bé bấm 💡 để thấy chỗ cần tính trước (gạch chân vàng). Khi bé làm sai, app hiện từng bước giải như trên.</p>
+  </div>`);
+  const set = (k, v) => { S.last.shiki = Object.assign(L, { [k]: v }); save(); shikiHome(); };
+  const setMy = (k, v) => set('my', Object.assign(my, { [k]: v }));
+  on({
+    c: id => set('c', id),
+    mop: x => {
+      const ops = ['+', '−', '×', '÷'].filter(y => y === x ? !my.ops.includes(y) : my.ops.includes(y)).join('');
+      if (!ops) return toast('けいさんを 1つは えらんでね');
+      setMy('ops', ops);
+    },
+    mp: v => setMy('paren', v),
+    mn: v => setMy('n', +v),
+    ms: v => setMy('size', v),
+    re: () => shikiHome(),
+    go: () => shikiDrill(c.id, o),
+    print: () => shikiPrint(o, c.id === 'my' ? `${my.ops.split('').join(' ')}${my.paren === 'no' ? '' : '　( )'}` : c.name),
+  });
+}
+function shikiDrill(id, o) {
+  const c = SHIKI_COURSES.find(x => x.id === id);
+  drill({
+    title: c.name, kind: `shiki-${id}`, gen: () => genExpr(o), n: S.settings.qn, retry: true,
+    back: shikiHome, done: res => result(res, { back: shikiHome, again: () => shikiDrill(id, o) }),
+  });
+}
+/* プリント：1まいめ もんだい、2まいめ こたえ（とちゅうの しきつき） */
+function shikiPrint(o, name) {
+  const list = [];
+  for (let g = 0; list.length < 20 && g < 400; g++) { const p = genExpr(o); if (!list.some(q => q.key === p.key)) list.push(p); }
+  let el = $('#print');
+  if (!el) { el = document.createElement('div'); el.id = 'print'; document.body.appendChild(el); }
+  const num = i => String.fromCharCode(0x2460 + i);   // ①〜⑳
+  const d = new Date();
+  el.innerHTML = `
+  <section class="pp">
+    <h1>けいさん プリント <small>${esc(name)}</small></h1>
+    <div class="pmeta"><span>${d.getMonth() + 1}がつ ${d.getDate()}にち</span><span>なまえ＿＿＿＿＿＿＿＿＿</span><span class="pscore">／${list.length}</span></div>
+    <div class="prule">けいさんの じゅんじょ：① ( ) の なか → ② × ÷ → ③ ＋ −（ひだりから）</div>
+    <ol class="plist">${list.map((p, i) => `<li><span class="pn">${num(i)}</span>${exprHtml(p.expr)} =</li>`).join('')}</ol>
+  </section>
+  <section class="pp">
+    <h1>こたえ <small>${esc(name)}</small></h1>
+    <ol class="pans">${list.map((p, i) => `<li><span class="pn">${num(i)}</span>${p.steps.map((s, j) => `${j ? '= ' : ''}${exprHtml(s.t, s.k)}`).join(' ')} = <b>${p.ans}</b></li>`).join('')}</ol>
+  </section>`;
+  setTimeout(() => window.print(), 50);
 }
 
 /* ============ 九九 ============ */
