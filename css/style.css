@@ -135,6 +135,8 @@ span.chip { display: inline-flex; align-items: center; }
 .m-div { background: var(--purple-bg); }
 .m-masu { background: var(--green-bg); }
 .m-shiki { background: #fde8f3; }
+.m-blank { background: #e6f0ff; }
+.m-m10 { background: #fff0d9; }
 .m-ta { background: var(--yellow-bg); }
 .m-weak { background: #e9f8f8; }
 .m-rec { background: #fff6d6; }
@@ -233,6 +235,36 @@ span.chip { display: inline-flex; align-items: center; }
 .rule-ex { background: var(--bg); border-radius: 14px; padding: 8px 16px; display: inline-block; }
 .rule-ex .right { color: var(--red); }
 #print { display: none; }
+.steps .chk { color: var(--ok); font-size: .85em; margin-top: 2px; }
+.hint-btn .o { color: inherit; }
+
+/* レベルアップ */
+.up-card { margin: 16px auto 0; max-width: 440px; background: linear-gradient(135deg, #fff3cf, #ffe9dc); border: 3px solid var(--orange); border-radius: 18px; padding: 14px; animation: pop .8s; }
+.up-t { font-size: 20px; font-weight: 800; color: var(--orange); margin-bottom: 6px; }
+
+/* 10を つくろう */
+.m10 { display: grid; gap: 12px; max-width: 640px; margin: 0 auto; }
+.m10-disp { min-height: 200px; }
+.m10-goal { position: absolute; top: 10px; left: 14px; font-size: 15px; color: var(--sub); }
+.m10-goal b { color: var(--red); font-size: 20px; }
+.m10-expr { font-family: var(--num-font); font-weight: 800; font-size: clamp(32px, 7vw, 56px); text-align: center; min-height: 1.3em; }
+.m10-expr .o { color: var(--accent); }
+.m10-ph { font-size: 20px; font-family: var(--ui-font); }
+.m10-expr.shake { animation: shake .3s; }
+@keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.m10-val { font-family: var(--num-font); font-weight: 800; font-size: 26px; color: var(--sub); min-height: 1.3em; }
+.m10-val.near { color: var(--orange); font-size: 20px; }
+.m10-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 12px; }
+.m10-card {
+  border: 3px solid var(--accent); border-radius: 18px; background: var(--card); box-shadow: var(--shadow);
+  font-family: var(--num-font); font-size: 48px; font-weight: 800; color: var(--accent-d); height: 96px;
+}
+.m10-card.used { opacity: .25; box-shadow: none; border-style: dashed; }
+.m10-ops { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.m10-ops .k { border: none; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); font-family: var(--num-font); font-size: 30px; font-weight: 800; height: 60px; color: var(--accent); }
+.m10-ops .k:active { transform: translateY(2px); background: var(--blue-bg); }
+.m10-ops .del, .m10-ops .clr { background: #f1f4f8; color: var(--ink); }
+.m10-ops .clr { font-size: 18px; }
 
 /* numpad */
 .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 420px; width: 100%; margin: 0 auto; }
